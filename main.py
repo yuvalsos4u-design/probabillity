@@ -195,6 +195,11 @@ class DiceApp(QMainWindow):
         self.axes.set_title("Dice Sum Distribution")
         self.axes.set_xlabel("Sum of Dice")
         self.axes.set_ylabel("Frequency")
+
+    def _get_custom_sides(self) -> tuple[int, int]:
+        s1 = int(self.die_1_combo.currentText()[1:])
+        s2 = int(self.die_2_combo.currentText()[1:])
+        return s1, s2
     
     def select_game(self, mode_name: str) -> None:
         index = self.game_mode_combo.findText(mode_name)
@@ -224,6 +229,10 @@ class DiceApp(QMainWindow):
             self.die_2_combo.blockSignals(False)
 
         self.start_over()
+
+    def on_custom_dice_change(self, _index: int) -> None:
+        if self.game_mode_combo.currentText().startswith("Basic"):
+            self.start_over()
 
     def throw_dice(self) -> None:
         mode = self.game_mode_combo.currentText()
@@ -334,7 +343,6 @@ class DiceApp(QMainWindow):
     def open_about_me(self) -> None:
         self.about_window = AboutWindow()
         self.about_window.show()
-
 
 def main() -> int:
     app = QApplication(sys.argv)
