@@ -64,6 +64,7 @@ class DiceApp(QMainWindow):
             ("Catan (2d6)", "Catan (2d6)"),
             ("Shesh Besh (2d6)", "Shesh Besh (2d6)"),
             ("Basic (2 Dice)", "Basic (2 Dice)"),
+            ("test (Custom 2 Dice)", "test"),
         ]
 
         for button_text, mode_name in games:
@@ -122,6 +123,7 @@ class DiceApp(QMainWindow):
                 "Catan (2d6)",
                 "D&D Stats (4d6 drop lowest)",
                 "Basic (2 Dice)",
+                "test",
             ]
         )
         
@@ -149,6 +151,7 @@ class DiceApp(QMainWindow):
         custom_dice_form.addRow("Die 1", self.die_1_combo)
         custom_dice_form.addRow("Die 2", self.die_2_combo)
         layout.addWidget(self.custom_dice_group)
+        self.custom_dice_group.setVisible(False)
 
         self.throw_button = QPushButton("Throw the Dice")
         self.throw_button.setObjectName("throwDiceButton")
@@ -216,24 +219,26 @@ class DiceApp(QMainWindow):
     def on_game_change(self, _index: int) -> None:
         mode = self.game_mode_combo.currentText()
         is_dnd = mode.startswith("D&D")
+        is_test = mode == "test"
         is_basic = mode.startswith("Basic")
         num_dice = 4 if is_dnd else 2
         for i, placeholder in enumerate(self.dice_placeholders):
             placeholder.setVisible(i < num_dice)
 
-        self.custom_dice_group.setEnabled(is_basic)
-        if not is_basic:
+        self.custom_dice_group.setVisible(is_test)
+        self.custom_dice_group.setEnabled(is_test)
+        if not is_test:
             self.die_1_combo.blockSignals(True)
             self.die_2_combo.blockSignals(True)
             self.die_1_combo.setCurrentText("d6")
             self.die_2_combo.setCurrentText("d6")
             self.die_1_combo.blockSignals(False)
             self.die_2_combo.blockSignals(False)
-
+        
         self.start_over()
 
     def on_custom_dice_change(self, _index: int) -> None:
-        if self.game_mode_combo.currentText().startswith("Basic"):
+        if self.game_mode_combo.currentText() == "test":
             self.start_over()
 
     def _load_dice_images(self) -> dict[int, QPixmap]:
@@ -286,13 +291,20 @@ class DiceApp(QMainWindow):
             for i, val in enumerate(rolls):
                 self._set_die_display(i, 6, int(val))
 
-        else:  # Basic (2 Dice)
+        elif mode == "test":
             s1, s2 = self._get_custom_sides()
             r1 = int(np.random.randint(1, s1 + 1))
             r2 = int(np.random.randint(1, s2 + 1))
             self.sum_history.append(r1 + r2)
             self._set_die_display(0, s1, r1)
             self._set_die_display(1, s2, r2)
+        
+        else:  # Basic (2 Dice)
+            rolls = np.random.randint(1, 7, size=2)
+            self.sum_history.append(int(np.sum(rolls)))
+            for i, val in enumerate(rolls):
+                self._set_die_display(i, 6, int(val))
+        
         self._update_chart()
     
     def _update_chart(self) -> None:
@@ -343,16 +355,25 @@ class DiceApp(QMainWindow):
             self.axes.set_xlabel("Stat Total (3–18)")
             self.axes.set_ylabel("Frequency")
             self.axes.set_xticks(bins)
-        else:  # Basic (2 Dice)
+        elif mode == "test":
             s1, s2 = self._get_custom_sides()
             bins = np.arange(2, s1 + s2 + 1)
             counts = [self.sum_history.count(x) for x in bins]
             self.axes.bar(bins, counts, color="royalblue", edgecolor="black", linewidth=0.5)
-            self.axes.set_title(f"Dice Sum Distribution (d{s1} + d{s2}, Rolls: {self.total_rolls})")
+            self.axes.set_title(f"Test Mode (d{s1} + d{s2}, Rolls: {self.total_rolls})")
             self.axes.set_xlabel("Sum of Dice")
             self.axes.set_ylabel("Frequency")
             if len(bins) <= 20:
                 self.axes.set_xticks(bins)
+
+        else:
+            bins = np.arange(2, 13)
+            counts = [self.sum_history.count(x) for x in bins]
+            self.axes.bar(bins, counts, color="royalblue", edgecolor="black", linewidth=0.5)
+            self.axes.set_title(f"Basic (2d6, Rolls: {self.total_rolls})")
+            self.axes.set_xlabel("Sum of Dice")
+            self.axes.set_ylabel("Frequency")
+            self.axes.set_xticks(bins)
         self.chart_canvas.draw()
 
     def start_over(self) -> None:
