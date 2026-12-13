@@ -220,7 +220,42 @@ class DiceApp(QMainWindow):
             self.die_2_combo.blockSignals(False)
 
         self.start_over()
-    
+
+    def throw_dice(self) -> None:
+        mode = self.game_mode_combo.currentText()
+        self.total_rolls += 1
+
+        if mode.startswith("D&D"):
+            rolls = np.random.randint(1, 7, size=4)
+            lowest_idx = int(np.argmin(rolls))
+            stat_sum = int(np.sum(rolls) - rolls[lowest_idx])
+            self.sum_history.append(stat_sum)
+            for i, val in enumerate(rolls):
+                label = f"{val}\n(drop)" if i == lowest_idx else str(val)
+                self.dice_placeholders[i].setText(label)
+        elif mode.startswith("Shesh Besh"):
+            rolls = np.random.randint(1, 7, size=2)
+            if rolls[0] == rolls[1]:
+                self.doubles_count += 1
+            self.sum_history.append(int(np.sum(rolls)))
+            for i, val in enumerate(rolls):
+                self.dice_placeholders[i].setText(str(val))
+
+        elif mode.startswith("Catan"):
+            rolls = np.random.randint(1, 7, size=2)
+            self.sum_history.append(int(np.sum(rolls)))
+            for i, val in enumerate(rolls):
+                self.dice_placeholders[i].setText(str(val))
+
+        else:  # Basic (2 Dice)
+            s1, s2 = self._get_custom_sides()
+            r1 = int(np.random.randint(1, s1 + 1))
+            r2 = int(np.random.randint(1, s2 + 1))
+            self.sum_history.append(r1 + r2)
+            self.dice_placeholders[0].setText(str(r1))
+            self.dice_placeholders[1].setText(str(r2))
+
+        self._update_chart()
 
     def open_about_me(self) -> None:
         self.about_window = AboutWindow()
