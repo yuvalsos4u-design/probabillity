@@ -35,8 +35,58 @@ class DiceApp(QMainWindow):
         self.stacked_widget.addWidget(self.welcome_screen)
         self.stacked_widget.addWidget(self.game_screen)
         self.stacked_widget.setCurrentIndex(0)
-        central_widget = QWidget(self)
-        main_layout = QHBoxLayout(central_widget)
+
+    def _build_welcome_screen(self) -> QWidget:
+        screen = QWidget(self)
+        screen.setObjectName("welcomeScreen")
+        outer_layout = QVBoxLayout(screen)
+        outer_layout.addStretch()
+
+        card = QWidget(screen)
+        card.setObjectName("welcomeCard")
+        card.setMaximumWidth(420)
+        card_layout = QVBoxLayout(card)
+        card_layout.setSpacing(12)
+
+        title = QLabel("Dice Rolling Distribution")
+        title.setObjectName("welcomeTitle")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        subtitle = QLabel("Select a game to begin:")
+        subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        card_layout.addWidget(title)
+        card_layout.addWidget(subtitle)
+
+        games = [
+            ("Dungeons & Dragons (4d6 drop lowest)", "D&D Stats (4d6 drop lowest)"),
+            ("Catan (2d6)", "Catan (2d6)"),
+            ("Shesh Besh (2d6)", "Shesh Besh (2d6)"),
+            ("Basic (2 Dice)", "Basic (2 Dice)"),
+        ]
+        for button_text, mode_name in games:
+            btn = QPushButton(button_text)
+            btn.setObjectName("gameSelectButton")
+            btn.setMinimumHeight(40)
+            btn.clicked.connect(lambda _checked=False, m=mode_name: self.select_game(m))
+            card_layout.addWidget(btn)
+
+        card_layout.addSpacing(10)
+        about_btn = QPushButton("About Me")
+        about_btn.setObjectName("aboutMeButton")
+        about_btn.clicked.connect(self.open_about_me)
+        card_layout.addWidget(about_btn)
+
+        row_layout = QHBoxLayout()
+        row_layout.addStretch()
+        row_layout.addWidget(card)
+        row_layout.addStretch()
+
+        outer_layout.addLayout(row_layout)
+        outer_layout.addStretch()
+        return screen
+    
+    def _build_game_screen(self) -> QWidget:
+        screen = QWidget(self)
+        main_layout = QHBoxLayout(screen)
         main_layout.setContentsMargins(16, 16, 16, 16)
         main_layout.setSpacing(20)
 
@@ -44,9 +94,8 @@ class DiceApp(QMainWindow):
         chart_panel = self._build_chart_panel()
         main_layout.addWidget(controls_panel)
         main_layout.addWidget(chart_panel, stretch=1)
-
-        self.setCentralWidget(central_widget)
-
+        return screen
+    
     def _build_controls_panel(self) -> QWidget:
         panel = QWidget(self)
         panel.setObjectName("controlPanel")
@@ -59,10 +108,10 @@ class DiceApp(QMainWindow):
         self.game_mode_combo.setObjectName("gameModeComboBox")
         self.game_mode_combo.addItems(
             [
-                "Backgammon (2d6)",
+                "Shesh Besh (2d6)",
                 "Catan (2d6)",
                 "D&D Stats (4d6 drop lowest)",
-                "Custom (2 Dice)",
+                "Basic (2 Dice)",
             ]
         )
         self.game_mode_combo.currentIndexChanged.connect(self.on_game_change)

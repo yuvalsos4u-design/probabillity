@@ -1,0 +1,262 @@
+import sys
+from pathlib import Path
+
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+from matplotlib.figure import Figure
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QFormLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QPushButton,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from About_me import AboutWindow
+
+
+class DiceApp(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("Dice Rolling Distribution")
+        self.resize(1100, 650)
+
+        self.stacked_widget = QStackedWidget(self)
+        self.setCentralWidget(self.stacked_widget)
+
+        self.welcome_screen = self._build_welcome_screen()
+        self.game_screen = self._build_game_screen()
+
+        self.stacked_widget.addWidget(self.welcome_screen)  # index 0
+        self.stacked_widget.addWidget(self.game_screen)     # index 1
+        self.stacked_widget.setCurrentIndex(0)
+
+    def _build_welcome_screen(self) -> QWidget:
+        screen = QWidget(self)
+        screen.setObjectName("welcomeScreen")
+        outer_layout = QVBoxLayout(screen)
+        outer_layout.addStretch()
+
+        card = QWidget(screen)
+        card.setObjectName("welcomeCard")
+        card.setMaximumWidth(420)
+        card_layout = QVBoxLayout(card)
+        card_layout.setSpacing(12)
+
+        title = QLabel("Dice Rolling Distribution")
+        title.setObjectName("welcomeTitle")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        subtitle = QLabel("Select a game to begin:")
+        subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        card_layout.addWidget(title)
+        card_layout.addWidget(subtitle)
+
+        games = [
+            ("Dungeons & Dragons (4d6 drop lowest)", "D&D Stats (4d6 drop lowest)"),
+            ("Catan (2d6)", "Catan (2d6)"),
+            ("Shesh Besh (2d6)", "Shesh Besh (2d6)"),
+            ("Custom (2 Dice)", "Custom (2 Dice)"),
+        ]
+        for button_text, mode_name in games:
+            btn = QPushButton(button_text)
+            btn.setObjectName("gameSelectButton")
+            btn.setMinimumHeight(40)
+            btn.clicked.connect(lambda _checked=False, m=mode_name: self.select_game(m))
+            card_layout.addWidget(btn)
+
+        card_layout.addSpacing(10)
+        about_btn = QPushButton("About Me")
+        about_btn.setObjectName("aboutMeButton")
+        about_btn.clicked.connect(self.open_about_me)
+        card_layout.addWidget(about_btn)
+
+        row_layout = QHBoxLayout()
+        row_layout.addStretch()
+        row_layout.addWidget(card)
+        row_layout.addStretch()
+
+        outer_layout.addLayout(row_layout)
+        outer_layout.addStretch()
+        return screen
+
+    def _build_game_screen(self) -> QWidget:
+        screen = QWidget(self)
+        main_layout = QHBoxLayout(screen)
+        main_layout.setContentsMargins(16, 16, 16, 16)
+        main_layout.setSpacing(20)
+
+        controls_panel = self._build_controls_panel()
+        chart_panel = self._build_chart_panel()
+        main_layout.addWidget(controls_panel)
+        main_layout.addWidget(chart_panel, stretch=1)
+        return screen
+
+    def _build_controls_panel(self) -> QWidget:
+        panel = QWidget(self)
+        panel.setObjectName("controlPanel")
+        panel.setMinimumWidth(280)
+        layout = QVBoxLayout(panel)
+        layout.setSpacing(10)
+
+        back_button = QPushButton("← Back to Games")
+        back_button.setObjectName("backButton")
+        back_button.clicked.connect(self.go_back_to_menu)
+        layout.addWidget(back_button)
+
+        game_mode_label = QLabel("Game Mode")
+        self.game_mode_combo = QComboBox()
+        self.game_mode_combo.setObjectName("gameModeComboBox")
+        self.game_mode_combo.addItems(
+            [
+                "D&D Stats (4d6 drop lowest)",
+                "Catan (2d6)",
+                "Shesh Besh (2d6)",
+                "Custom (2 Dice)",
+            ]
+        )
+        self.game_mode_combo.currentIndexChanged.connect(self.on_game_change)
+        layout.addWidget(game_mode_label)
+        layout.addWidget(self.game_mode_combo)
+
+        self.custom_dice_group = QGroupBox("Custom Dice")
+        self.custom_dice_group.setObjectName("customDiceGroup")
+        custom_dice_form = QFormLayout(self.custom_dice_group)
+        die_options = ["d4", "d6", "d8", "d10", "d12", "d20"]
+
+        self.die_1_combo = QComboBox()
+        self.die_1_combo.setObjectName("die1ComboBox")
+        self.die_1_combo.addItems(die_options)
+        self.die_1_combo.setCurrentText("d6")
+        self.die_1_combo.currentIndexChanged.connect(self.on_custom_dice_change)
+
+        self.die_2_combo = QComboBox()
+        self.die_2_combo.setObjectName("die2ComboBox")
+        self.die_2_combo.addItems(die_options)
+        self.die_2_combo.setCurrentText("d6")
+        self.die_2_combo.currentIndexChanged.connect(self.on_custom_dice_change)
+
+        custom_dice_form.addRow("Die 1", self.die_1_combo)
+        custom_dice_form.addRow("Die 2", self.die_2_combo)
+        layout.addWidget(self.custom_dice_group)
+
+        self.throw_button = QPushButton("Throw the Dice")
+        self.throw_button.setObjectName("throwDiceButton")
+        self.throw_button.clicked.connect(self.throw_dice)
+        layout.addWidget(self.throw_button)
+
+        self.start_over_button = QPushButton("Start Over")
+        self.start_over_button.setObjectName("startOverButton")
+        self.start_over_button.clicked.connect(self.start_over)
+        layout.addWidget(self.start_over_button)
+
+        dice_display = QHBoxLayout()
+        dice_display.setSpacing(8)
+        self.dice_placeholders = []
+        for index in range(4):
+            placeholder = QLabel(f"Die {index + 1}")
+            placeholder.setObjectName("diceImagePlaceholder")
+            placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            placeholder.setFixedSize(64, 64)
+            placeholder.setVisible(index < 2)
+            self.dice_placeholders.append(placeholder)
+            dice_display.addWidget(placeholder)
+        layout.addLayout(dice_display)
+
+        layout.addStretch()
+
+        about_button = QPushButton("About Me")
+        about_button.setObjectName("aboutMeButton")
+        about_button.clicked.connect(self.open_about_me)
+        layout.addWidget(about_button)
+        return panel
+
+    def _build_chart_panel(self) -> QWidget:
+        panel = QWidget(self)
+        panel.setObjectName("chartPanel")
+        layout = QVBoxLayout(panel)
+
+        self.figure = Figure()
+        self.axes = self.figure.add_subplot(111)
+        self._init_empty_chart()
+
+        self.chart_canvas = FigureCanvasQTAgg(self.figure)
+        layout.addWidget(self.chart_canvas)
+        return panel
+
+    def _init_empty_chart(self) -> None:
+        self.axes.clear()
+        self.axes.set_title("Dice Sum Distribution")
+        self.axes.set_xlabel("Sum of Dice")
+        self.axes.set_ylabel("Frequency")
+
+    def select_game(self, mode_name: str) -> None:
+        index = self.game_mode_combo.findText(mode_name)
+        if index != -1:
+            self.game_mode_combo.setCurrentIndex(index)
+        self.on_game_change(self.game_mode_combo.currentIndex())
+        self.stacked_widget.setCurrentIndex(1)
+
+    def go_back_to_menu(self) -> None:
+        self.stacked_widget.setCurrentIndex(0)
+
+    def on_game_change(self, index: int) -> None:
+        mode = self.game_mode_combo.currentText()
+        is_dnd = mode.startswith("D&D")
+        is_custom = mode.startswith("Custom")
+
+        num_dice = 4 if is_dnd else 2
+        for i, placeholder in enumerate(self.dice_placeholders):
+            placeholder.setVisible(i < num_dice)
+
+        self.custom_dice_group.setEnabled(is_custom)
+        if not is_custom:
+            self.die_1_combo.blockSignals(True)
+            self.die_2_combo.blockSignals(True)
+            self.die_1_combo.setCurrentText("d6")
+            self.die_2_combo.setCurrentText("d6")
+            self.die_1_combo.blockSignals(False)
+            self.die_2_combo.blockSignals(False)
+
+        self.start_over()
+
+    def on_custom_dice_change(self, _index: int) -> None:
+        if self.game_mode_combo.currentText().startswith("Custom"):
+            self.start_over()
+
+    def throw_dice(self) -> None:
+        pass  # TODO: Add dice rolling and distribution updates.
+
+    def start_over(self) -> None:
+        for i, placeholder in enumerate(self.dice_placeholders):
+            placeholder.clear()
+            placeholder.setText(f"Die {i + 1}")
+        self._init_empty_chart()
+        self.chart_canvas.draw()
+
+    def crop_dice_image(self, image_path: Path) -> None:
+        pass  # TODO: Add dice image cropping when image assets are available.
+
+    def open_about_me(self) -> None:
+        self.about_window = AboutWindow()
+        self.about_window.show()
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    stylesheet_path = Path(__file__).with_name("style.qss")
+    app.setStyleSheet(stylesheet_path.read_text(encoding="utf-8"))
+
+    window = DiceApp()
+    window.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
