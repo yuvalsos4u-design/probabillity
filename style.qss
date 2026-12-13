@@ -1,0 +1,67 @@
+QMainWindow {
+    background-color: #f0f0f0;
+}
+
+QWidget {
+    color: #202020;
+    font-family: "Segoe UI";
+    font-size: 10pt;
+}
+
+QPushButton {
+    background-color: #e6e6e6;
+    border: 1px solid #888888;
+    border-radius: 2px;
+    padding: 6px 10px;
+    min-height: 22px;
+}
+
+QPushButton:hover {
+    background-color: #ededed;
+}
+
+QPushButton:pressed {
+    background-color: #d8d8d8;
+}
+
+QComboBox {
+    background-color: #ffffff;
+    border: 1px solid #888888;
+    padding: 4px 6px;
+    min-height: 22px;
+}
+
+QComboBox#gameModeComboBox,
+QComboBox#die1ComboBox,
+QComboBox#die2ComboBox {
+    min-width: 120px;
+}
+
+QGroupBox {
+    border: 1px solid #a0a0a0;
+    margin-top: 10px;
+    padding: 8px;
+}
+
+QGroupBox#customDiceGroup::title {
+    subcontrol-origin: margin;
+    left: 8px;
+    padding: 0 3px;
+}
+
+QLabel#diceImagePlaceholder {
+    background-color: #ffffff;
+    border: 1px solid #888888;
+}
+
+QPushButton#throwDiceButton,
+QPushButton#startOverButton,
+QPushButton#aboutMeButton,
+QPushButton#aboutCloseButton {
+    text-align: center;
+}
+
+QWidget#chartPanel {
+    background-color: #ffffff;
+    border: 1px solid #c0c0c0;
+}
