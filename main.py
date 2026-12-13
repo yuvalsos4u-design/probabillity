@@ -180,17 +180,21 @@ class DiceApp(QMainWindow):
         return panel
 
     def _build_chart_panel(self) -> QWidget:
-        self._init_empty_chart()
-
+        panel = QWidget(self)
+        panel.setObjectName("chartPanel")
+        layout = QVBoxLayout(panel)
         self.figure = Figure()
         self.axes = self.figure.add_subplot(111)
-        self.axes.set_title("Dice Sum Distribution")
-        self.axes.set_xlabel("Sum of Dice")
-        self.axes.set_ylabel("Frequency")
-
+        self._init_empty_chart()
         self.chart_canvas = FigureCanvasQTAgg(self.figure)
         layout.addWidget(self.chart_canvas)
         return panel
+    
+    def _init_empty_chart(self) -> None:
+        self.axes.clear()
+        self.axes.set_title("Dice Sum Distribution")
+        self.axes.set_xlabel("Sum of Dice")
+        self.axes.set_ylabel("Frequency")
     
     def select_game(self, mode_name: str) -> None:
         index = self.game_mode_combo.findText(mode_name)
@@ -256,6 +260,76 @@ class DiceApp(QMainWindow):
             self.dice_placeholders[1].setText(str(r2))
 
         self._update_chart()
+    
+    def _update_chart(self) -> None:
+        mode = self.game_mode_combo.currentText()
+        self.axes.clear()
+        if mode.startswith("Catan"):
+            bins = np.arange(2, 13)
+            counts = [self.sum_history.count(x) for x in bins]
+            colors = ["crimson" if x == 7 else "royalblue" for x in bins]
+            self.axes.bar(bins, counts, color=colors, edgecolor="black", linewidth=0.5)
+            prob_7 = (counts[5] / self.total_rolls) * 100
+            self.axes.set_title(
+                f"Catan (2d6) — Robber (7) Chance: {prob_7:.1f}% ({counts[5]}/{self.total_rolls})"
+            )
+            self.axes.set_xlabel("Sum of Dice (7 = Robber)")
+            self.axes.set_ylabel("Frequency")
+            self.axes.set_xticks(bins)
+        elif mode.startswith("Shesh Besh"):
+            regular = self.total_rolls - self.doubles_count
+            categories = ["Regular (2 moves)", "Double! (4 moves)"]
+            counts = [regular, self.doubles_count]
+            bars = self.axes.bar(
+                categories, counts, color=["steelblue", "darkorange"], edgecolor="black", linewidth=0.5
+            )
+            double_pct = (self.doubles_count / self.total_rolls) * 100
+            for bar, count in zip(bars, counts):
+                pct = (count / self.total_rolls) * 100
+                self.axes.text(
+                    bar.get_x() + bar.get_width() / 2,
+                    bar.get_height(),
+                    f"{count} ({pct:.1f}%)",
+                    ha="center",
+                    va="bottom",
+                )
+            self.axes.set_title(
+                f"Shesh Besh — Double Chance: {double_pct:.1f}% (Rolls: {self.total_rolls})"
+            )
+            self.axes.set_ylabel("Frequency")
+            self.axes.set_ylim(0, max(counts) * 1.2 + 1)
+        elif mode.startswith("D&D"):
+            bins = np.arange(3, 19)
+            counts = [self.sum_history.count(x) for x in bins]
+            avg_stat = np.mean(self.sum_history)
+            self.axes.bar(bins, counts, color="seagreen", edgecolor="black", linewidth=0.5)
+            self.axes.set_title(
+                f"D&D 4d6 Drop Lowest — Avg Stat: {avg_stat:.2f} (Rolls: {self.total_rolls})"
+            )
+            self.axes.set_xlabel("Stat Total (3–18)")
+            self.axes.set_ylabel("Frequency")
+            self.axes.set_xticks(bins)
+        else:  # Basic (2 Dice)
+            s1, s2 = self._get_custom_sides()
+            bins = np.arange(2, s1 + s2 + 1)
+            counts = [self.sum_history.count(x) for x in bins]
+            self.axes.bar(bins, counts, color="royalblue", edgecolor="black", linewidth=0.5)
+            self.axes.set_title(f"Dice Sum Distribution (d{s1} + d{s2}, Rolls: {self.total_rolls})")
+            self.axes.set_xlabel("Sum of Dice")
+            self.axes.set_ylabel("Frequency")
+            if len(bins) <= 20:
+                self.axes.set_xticks(bins)
+        self.chart_canvas.draw()
+
+    def start_over(self) -> None:
+        self.total_rolls = 0
+        self.sum_history.clear()
+        self.doubles_count = 0
+        for i, placeholder in enumerate(self.dice_placeholders):
+            placeholder.clear()
+            placeholder.setText(f"Die {i + 1}")
+        self._init_empty_chart()
+        self.chart_canvas.draw()
 
     def open_about_me(self) -> None:
         self.about_window = AboutWindow()
