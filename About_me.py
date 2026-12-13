@@ -19,7 +19,7 @@ class AboutWindow(QWidget):
         self.linkedin = QLabel('<a href="https://www.linkedin.com/in/yuval-benbenishti-394b06351/">My LinkedIn Profile</a>', self)
         self.linkedin.setGeometry(20, 400, 300, 30)
         self.linkedin.setOpenExternalLinks(True)
-        self.github = QLabel('<a href="https://github.com/yuvalsos4u-design/Heat-Transfer">GitHub Repository</a>', self)
+        self.github = QLabel('<a href="https://github.com/yuvalsos4u-design/probabillity">GitHub Repository</a>', self)
         self.github.setGeometry(20, 435, 300, 30)
         self.github.setOpenExternalLinks(True)
         self.my_picture.setPixmap(image)
