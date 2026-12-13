@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 
+import numpy as np
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PySide6.QtCore import Qt
@@ -20,16 +21,16 @@ from PySide6.QtWidgets import (
 
 from About_me import AboutWindow
 
-
 class DiceApp(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("Dice Rolling Distribution")
         self.resize(1100, 650)
-
+        self.total_rolls = 0
+        self.sum_history: list[int] = []
+        self.doubles_count = 0
         self.stacked_widget = QStackedWidget(self)
         self.setCentralWidget(self.stacked_widget)
-
         self.welcome_screen = self._build_welcome_screen()
         self.game_screen = self._build_game_screen()
         self.stacked_widget.addWidget(self.welcome_screen)
@@ -62,6 +63,7 @@ class DiceApp(QMainWindow):
             ("Shesh Besh (2d6)", "Shesh Besh (2d6)"),
             ("Basic (2 Dice)", "Basic (2 Dice)"),
         ]
+
         for button_text, mode_name in games:
             btn = QPushButton(button_text)
             btn.setObjectName("gameSelectButton")
@@ -97,11 +99,17 @@ class DiceApp(QMainWindow):
         return screen
     
     def _build_controls_panel(self) -> QWidget:
+        
         panel = QWidget(self)
         panel.setObjectName("controlPanel")
         panel.setMinimumWidth(280)
         layout = QVBoxLayout(panel)
         layout.setSpacing(10)
+
+        back_button = QPushButton("← Back to Games")
+        back_button.setObjectName("backButton")
+        back_button.clicked.connect(self.go_back_to_menu)
+        layout.addWidget(back_button)
 
         game_mode_label = QLabel("Game Mode")
         self.game_mode_combo = QComboBox()
@@ -114,24 +122,31 @@ class DiceApp(QMainWindow):
                 "Basic (2 Dice)",
             ]
         )
+        
         self.game_mode_combo.currentIndexChanged.connect(self.on_game_change)
         layout.addWidget(game_mode_label)
         layout.addWidget(self.game_mode_combo)
 
-        custom_dice_group = QGroupBox("Custom Dice")
-        custom_dice_group.setObjectName("customDiceGroup")
-        custom_dice_form = QFormLayout(custom_dice_group)
+        self.custom_dice_group = QGroupBox("Custom Dice")
+        self.custom_dice_group.setObjectName("customDiceGroup")
+        custom_dice_form = QFormLayout(self.custom_dice_group)
         die_options = ["d4", "d6", "d8", "d10", "d12", "d20"]
 
         self.die_1_combo = QComboBox()
         self.die_1_combo.setObjectName("die1ComboBox")
         self.die_1_combo.addItems(die_options)
+        self.die_1_combo.setCurrentText("d6")
+        self.die_1_combo.currentIndexChanged.connect(self.on_custom_dice_change)
+
         self.die_2_combo = QComboBox()
         self.die_2_combo.setObjectName("die2ComboBox")
         self.die_2_combo.addItems(die_options)
+        self.die_2_combo.setCurrentText("d6")
+        self.die_2_combo.currentIndexChanged.connect(self.on_custom_dice_change)
+
         custom_dice_form.addRow("Die 1", self.die_1_combo)
         custom_dice_form.addRow("Die 2", self.die_2_combo)
-        layout.addWidget(custom_dice_group)
+        layout.addWidget(self.custom_dice_group)
 
         self.throw_button = QPushButton("Throw the Dice")
         self.throw_button.setObjectName("throwDiceButton")
@@ -165,9 +180,7 @@ class DiceApp(QMainWindow):
         return panel
 
     def _build_chart_panel(self) -> QWidget:
-        panel = QWidget(self)
-        panel.setObjectName("chartPanel")
-        layout = QVBoxLayout(panel)
+        self._init_empty_chart()
 
         self.figure = Figure()
         self.axes = self.figure.add_subplot(111)
@@ -178,18 +191,36 @@ class DiceApp(QMainWindow):
         self.chart_canvas = FigureCanvasQTAgg(self.figure)
         layout.addWidget(self.chart_canvas)
         return panel
+    
+    def select_game(self, mode_name: str) -> None:
+        index = self.game_mode_combo.findText(mode_name)
+        if index != -1:
+            self.game_mode_combo.setCurrentIndex(index)
+        self.on_game_change(self.game_mode_combo.currentIndex())
+        self.stacked_widget.setCurrentIndex(1)
 
-    def on_game_change(self, index: int) -> None:
-        pass  # TODO: Update the visible dice placeholders for the selected mode.
+    def go_back_to_menu(self) -> None:
+        self.stacked_widget.setCurrentIndex(0)
 
-    def throw_dice(self) -> None:
-        pass  # TODO: Add dice rolling and distribution updates.
+    def on_game_change(self, _index: int) -> None:
+        mode = self.game_mode_combo.currentText()
+        is_dnd = mode.startswith("D&D")
+        is_basic = mode.startswith("Basic")
+        num_dice = 4 if is_dnd else 2
+        for i, placeholder in enumerate(self.dice_placeholders):
+            placeholder.setVisible(i < num_dice)
 
-    def start_over(self) -> None:
-        pass  # TODO: Reset the game state and chart.
+        self.custom_dice_group.setEnabled(is_basic)
+        if not is_basic:
+            self.die_1_combo.blockSignals(True)
+            self.die_2_combo.blockSignals(True)
+            self.die_1_combo.setCurrentText("d6")
+            self.die_2_combo.setCurrentText("d6")
+            self.die_1_combo.blockSignals(False)
+            self.die_2_combo.blockSignals(False)
 
-    def crop_dice_image(self, image_path: Path) -> None:
-        pass  # TODO: Add dice image cropping when image assets are available.
+        self.start_over()
+    
 
     def open_about_me(self) -> None:
         self.about_window = AboutWindow()
