@@ -5,6 +5,7 @@ import numpy as np
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -29,6 +30,7 @@ class DiceApp(QMainWindow):
         self.total_rolls = 0
         self.sum_history: list[int] = []
         self.doubles_count = 0
+        self.d6_pixmaps = self._load_dice_images()
         self.stacked_widget = QStackedWidget(self)
         self.setCentralWidget(self.stacked_widget)
         self.welcome_screen = self._build_welcome_screen()
@@ -234,6 +236,31 @@ class DiceApp(QMainWindow):
         if self.game_mode_combo.currentText().startswith("Basic"):
             self.start_over()
 
+    def _load_dice_images(self) -> dict[int, QPixmap]:
+        pixmaps: dict[int, QPixmap] = {}
+        base_dir = Path(__file__).parent
+        for face in range(1, 7):
+            img_path = base_dir / f"Dice-{face}.png"
+            if not img_path.exists():
+                img_path = base_dir / "images" / f"Dice-{face}.png"
+            if img_path.exists():
+                pixmaps[face] = QPixmap(str(img_path)).scaled(
+                    56,
+                    56,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+        return pixmaps
+
+    def _set_die_display(self, index: int, sides: int, value: int, dropped: bool = False) -> None:
+        placeholder = self.dice_placeholders[index]
+        placeholder.setStyleSheet("border: 2px solid crimson;" if dropped else "")
+        if sides == 6 and value in self.d6_pixmaps:
+            placeholder.setPixmap(self.d6_pixmaps[value])
+        else:
+            placeholder.clear()
+            placeholder.setText(f"{value}\n(drop)" if dropped else str(value))
+    
     def throw_dice(self) -> None:
         mode = self.game_mode_combo.currentText()
         self.total_rolls += 1
@@ -244,30 +271,28 @@ class DiceApp(QMainWindow):
             stat_sum = int(np.sum(rolls) - rolls[lowest_idx])
             self.sum_history.append(stat_sum)
             for i, val in enumerate(rolls):
-                label = f"{val}\n(drop)" if i == lowest_idx else str(val)
-                self.dice_placeholders[i].setText(label)
+                self._set_die_display(i, 6, int(val), dropped=(i == lowest_idx))
         elif mode.startswith("Shesh Besh"):
             rolls = np.random.randint(1, 7, size=2)
             if rolls[0] == rolls[1]:
                 self.doubles_count += 1
             self.sum_history.append(int(np.sum(rolls)))
             for i, val in enumerate(rolls):
-                self.dice_placeholders[i].setText(str(val))
+                self._set_die_display(i, 6, int(val))
 
         elif mode.startswith("Catan"):
             rolls = np.random.randint(1, 7, size=2)
             self.sum_history.append(int(np.sum(rolls)))
             for i, val in enumerate(rolls):
-                self.dice_placeholders[i].setText(str(val))
+                self._set_die_display(i, 6, int(val))
 
         else:  # Basic (2 Dice)
             s1, s2 = self._get_custom_sides()
             r1 = int(np.random.randint(1, s1 + 1))
             r2 = int(np.random.randint(1, s2 + 1))
             self.sum_history.append(r1 + r2)
-            self.dice_placeholders[0].setText(str(r1))
-            self.dice_placeholders[1].setText(str(r2))
-
+            self._set_die_display(0, s1, r1)
+            self._set_die_display(1, s2, r2)
         self._update_chart()
     
     def _update_chart(self) -> None:
@@ -336,6 +361,7 @@ class DiceApp(QMainWindow):
         self.doubles_count = 0
         for i, placeholder in enumerate(self.dice_placeholders):
             placeholder.clear()
+            placeholder.setStyleSheet("")
             placeholder.setText(f"Die {i + 1}")
         self._init_empty_chart()
         self.chart_canvas.draw()
