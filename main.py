@@ -7,16 +7,18 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
-    QDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
     QMainWindow,
     QPushButton,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
+
+from About_me import AboutWindow
 
 
 class DiceApp(QMainWindow):
@@ -25,6 +27,14 @@ class DiceApp(QMainWindow):
         self.setWindowTitle("Dice Rolling Distribution")
         self.resize(1100, 650)
 
+        self.stacked_widget = QStackedWidget(self)
+        self.setCentralWidget(self.stacked_widget)
+
+        self.welcome_screen = self._build_welcome_screen()
+        self.game_screen = self._build_game_screen()
+        self.stacked_widget.addWidget(self.welcome_screen)
+        self.stacked_widget.addWidget(self.game_screen)
+        self.stacked_widget.setCurrentIndex(0)
         central_widget = QWidget(self)
         main_layout = QHBoxLayout(central_widget)
         main_layout.setContentsMargins(16, 16, 16, 16)
@@ -133,20 +143,8 @@ class DiceApp(QMainWindow):
         pass  # TODO: Add dice image cropping when image assets are available.
 
     def open_about_me(self) -> None:
-        dialog = QDialog(self)
-        dialog.setWindowTitle("About Me")
-        dialog.setObjectName("aboutDialog")
-
-        layout = QVBoxLayout(dialog)
-        layout.addWidget(QLabel("Name: [Your Name]"))
-        layout.addWidget(QLabel("Course: [Your Course]"))
-        layout.addWidget(QLabel("Project: Dice Rolling Distribution"))
-
-        close_button = QPushButton("Close")
-        close_button.setObjectName("aboutCloseButton")
-        close_button.clicked.connect(dialog.accept)
-        layout.addWidget(close_button)
-        dialog.exec()
+        self.about_window = AboutWindow()
+        self.about_window.show()
 
 
 def main() -> int:
